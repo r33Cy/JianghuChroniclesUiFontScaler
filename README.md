@@ -2,6 +2,22 @@
 
 A BepInEx 5 plugin for *Jianghu Chronicles* that fixes English UI text clipping, overlap, inline currency icon sizing, and bullet/star vertical alignment. Works with both the official English Localization Test and `XUnity.AutoTranslator`.
 
+## Before & After
+
+Captured with default `v1.2.0` settings (`ScaleFactor = 0.61`, `EnableBoundedBestFit = true`, `TabIndentVerticalShift = 0.95`).
+
+### Diplomacy / Sect Table
+| Before (Vanilla) | After (`v1.2.0`) |
+| :---: | :---: |
+| ![Diplomacy table before scaling](docs/images/diplomacy-before.png) | ![Diplomacy table after scaling](docs/images/diplomacy-after.png) |
+
+### Weapon Tooltip (`TextPic` Currency & Affix Alignment)
+| Before (Vanilla) | After (`v1.2.0`) |
+| :---: | :---: |
+| ![Weapon tooltip before scaling](docs/images/tooltip-before.png) | ![Weapon tooltip after scaling](docs/images/tooltip-after.png) |
+
+> *Note: Screenshots include translated strings via `XUnity.AutoTranslator` alongside the built-in English localisation test; this plugin handles UI scaling and alignment only and works with either setup.*
+
 ## Features
 
 - **Global Proportional Font Scaling**: Automatically scales `UnityEngine.UI.Text` components containing visible Latin letters while leaving CJK-only text untouched.
