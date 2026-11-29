@@ -1,0 +1,25 @@
+# Build outputs
+bin/
+obj/
+release/
+
+# IDE & user files
+.vs/
+.vscode/
+*.user
+*.suo
+*.sln.docstates
+Local.props
+
+# Binaries & backups
+*.dll
+*.pdb
+*.exe
+*.zip
+*.bak
+
+# OS temp files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store

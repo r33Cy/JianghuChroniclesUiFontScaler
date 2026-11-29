@@ -1,0 +1,54 @@
+# Jianghu Chronicles UI Font Scaler
+
+A BepInEx 5 plugin for *Jianghu Chronicles* that fixes English UI text clipping, overlap, inline currency icon sizing, and bullet/star vertical alignment. Works with both the official English Localization Test and `XUnity.AutoTranslator`.
+
+## Features
+
+- **Global Proportional Font Scaling**: Automatically scales `UnityEngine.UI.Text` components containing visible Latin letters while leaving CJK-only text untouched.
+- **Bounded BestFit**: Enables Unity `BestFit` capped strictly at the scaled font size so cramped boxes can shrink further without enlarging other labels.
+- **Inline Icon Scaling (`TextPic`)**: Proportionally scales `TextPic` coin and ingot dimensions (`imageSize` and `imageOffset`) alongside `fontSize`.
+- **Indent & Vertical Centring Compensation**: Expands leading full-width space indents (`\u3000`) during mesh generation so scaled text continues to clear sibling bullet/star icons, and applies a resolution-independent downward shift on top-aligned indented rows to keep Line 1 centred on its icon.
+- **Live Config Reload (`F8`)**: Reloads configuration from disk and reapplies scaling to all active UI text without restarting the game.
+
+## Requirements
+
+- **BepInEx 5.x** (Mono, x64) installed in your *Jianghu Chronicles* game directory.
+
+## Installation
+
+1. Download the latest release archive (`JianghuChroniclesUiFontScaler-v1.2.0.zip`).
+2. Extract the contents directly into your *Jianghu Chronicles* game root folder so that `JianghuChroniclesUiFontScaler.dll` is placed in `BepInEx\plugins\`.
+3. *(Optional)* If you also use `XUnity.AutoTranslator`, set `EnableUIResizing=False` in `AutoTranslatorConfig.ini` to avoid double-scaling UI text.
+
+## Configuration
+
+On first launch, a configuration file is generated at:
+`BepInEx\config\com.r33cy.jianghuchronicles.uifontscaler.cfg`
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `Enabled` | `true` | Enable proportional UI font scaling for English/Latin text. |
+| `ScaleFactor` | `0.61` | Multiplier applied to the original font size (e.g., `0.61` = 61%). |
+| `MinFontSize` | `10` | Minimum scaled font size in pixels. |
+| `EnableBoundedBestFit` | `true` | Enable Unity `BestFit` capped at the scaled font size. |
+| `ScaleTextPicIcons` | `true` | Scale fixed `TextPic` inline icon dimensions (`imageSize`/`imageOffset`) proportionally. |
+| `CompensateTabIndent` | `true` | Expand leading full-width space indents (`\u3000`) during mesh generation to clear sibling icons. |
+| `TabIndentVerticalShift` | `0.95` | Downward shift as a fraction of font-size reduction (`0.0` = off) for top-aligned indented rows. |
+| `ReloadHotkey` | `F8` | Hotkey to reload config from disk and re-apply scaling to all active UI text. |
+
+### Live Reload
+
+Edit `com.r33cy.jianghuchronicles.uifontscaler.cfg` while the game is running, save the file, and press **`F8`** in-game to apply changes immediately.
+
+## Building from Source
+
+1. Copy `Local.props.example` to `Local.props` and set `<GameDir>` to your local *Jianghu Chronicles* installation path (or pass `-p:GameDir="..."` / set the `JHL_GAME_DIR` environment variable).
+2. Build in Release mode:
+   ```powershell
+   dotnet build -c Release
+   ```
+3. Output DLL: `bin\Release\netstandard2.1\JianghuChroniclesUiFontScaler.dll`.
+
+## Compatibility & Game Patches
+
+This plugin hooks core Unity UGUI `Text` properties and `OnPopulateMesh` rather than game-specific UI scripts, making routine game patches low-risk. If a future update causes unexpected layout issues, you can disable scaling immediately by setting `Enabled = false` in the config and pressing `F8`.
