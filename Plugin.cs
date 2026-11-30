@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using BepInEx;
 using BepInEx.Configuration;
@@ -15,7 +18,7 @@ namespace JianghuChroniclesUiFontScaler
     {
         public const string PluginGuid = "com.r33cy.jianghuchronicles.uifontscaler";
         public const string PluginName = "Jianghu Chronicles UI Font Scaler";
-        public const string PluginVersion = "1.2.0";
+        public const string PluginVersion = "1.3.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -25,6 +28,7 @@ namespace JianghuChroniclesUiFontScaler
         internal static ConfigEntry<bool> ScaleTextPicIcons;
         internal static ConfigEntry<bool> CompensateTabIndent;
         internal static ConfigEntry<float> TabIndentVerticalShift;
+        internal static ConfigEntry<bool> FixSplitSkillBanner;
         internal static ConfigEntry<KeyboardShortcut> ReloadHotkey;
 
         private static readonly ConditionalWeakTable<Text, FontState> States = new();
@@ -79,6 +83,12 @@ namespace JianghuChroniclesUiFontScaler
                 0.95f,
                 "Downward shift as a fraction of font-size reduction (0.0 = off, 0.95 = centred) for top-aligned indented rows so Line 1 stays centred on sibling bullet/star icons.");
 
+            FixSplitSkillBanner = Config.Bind(
+                "General",
+                "FixSplitSkillBanner",
+                true,
+                "Route the player character's combat skill callout through the single-box companion banner (AIDZTextEffectUI) so English skill names translate as a full phrase instead of splitting and overlapping per character.");
+
             ReloadHotkey = Config.Bind(
                 "General",
                 "ReloadHotkey",
@@ -87,6 +97,7 @@ namespace JianghuChroniclesUiFontScaler
 
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(TextPatches));
+            PatchSkillCalloutBanner();
 
             if (_runner == null)
             {
@@ -106,6 +117,67 @@ namespace JianghuChroniclesUiFontScaler
         private void OnDestroy()
         {
             Log?.LogDebug($"{PluginName} MonoBehaviour was destroyed; keeping Harmony patches active.");
+        }
+
+        private static readonly MethodInfo ResolvePlayerSkillBannerPrefabMethod =
+            AccessTools.Method(typeof(Plugin), nameof(ResolvePlayerSkillBannerPrefab));
+
+        private void PatchSkillCalloutBanner()
+        {
+            Type uiFactoryType = AccessTools.TypeByName("SGame.UIFactory");
+            Type stateObjectType = AccessTools.TypeByName("SGame.SGameCore.StateObject");
+            Type dzSkillType = AccessTools.TypeByName("SGame.DZSkill");
+
+            if (uiFactoryType == null || stateObjectType == null || dzSkillType == null)
+            {
+                Log.LogDebug("SGame skill banner types not found; skipping ShowDZTextEffect patch.");
+                return;
+            }
+
+            MethodInfo showDzMethod = AccessTools.Method(uiFactoryType, "ShowDZTextEffect", new[] { stateObjectType, dzSkillType });
+            if (showDzMethod == null)
+            {
+                Log.LogDebug("SGame.UIFactory.ShowDZTextEffect not found; skipping patch.");
+                return;
+            }
+
+            try
+            {
+                _harmony.Patch(showDzMethod, transpiler: new HarmonyMethod(typeof(Plugin), nameof(TranspileShowDZTextEffect)));
+            }
+            catch (Exception ex)
+            {
+                Log.LogWarning($"Failed to patch SGame.UIFactory.ShowDZTextEffect; skipping skill banner fix: {ex.Message}");
+            }
+        }
+
+        public static string ResolvePlayerSkillBannerPrefab()
+        {
+            return (Enabled != null && Enabled.Value && FixSplitSkillBanner != null && FixSplitSkillBanner.Value)
+                ? "AIDZTextEffectUI"
+                : "DZTextEffectUI";
+        }
+
+        private static IEnumerable<CodeInstruction> TranspileShowDZTextEffect(IEnumerable<CodeInstruction> instructions)
+        {
+            bool replaced = false;
+            foreach (var instruction in instructions)
+            {
+                if (instruction.opcode == OpCodes.Ldstr && instruction.operand is string s && s == "DZTextEffectUI")
+                {
+                    // Mutate in place to preserve branch labels attached by the ternary expression.
+                    instruction.opcode = OpCodes.Call;
+                    instruction.operand = ResolvePlayerSkillBannerPrefabMethod;
+                    replaced = true;
+                }
+
+                yield return instruction;
+            }
+
+            if (!replaced)
+            {
+                Log?.LogWarning("ShowDZTextEffect transpiler found 0 \"DZTextEffectUI\" occurrences; player skill callout banner fix was not applied.");
+            }
         }
 
         internal static void ReloadAndReapply()

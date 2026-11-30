@@ -16,6 +16,11 @@ Captured with default `v1.2.0` settings (`ScaleFactor = 0.61`, `EnableBoundedBes
 | :---: | :---: |
 | ![Weapon tooltip before scaling](docs/images/tooltip-before.png) | ![Weapon tooltip after scaling](docs/images/tooltip-after.png) |
 
+### Player Combat Skill Callout Banner (`FixSplitSkillBanner`)
+| Before (Vanilla) | After (`v1.3.0`) |
+| :---: | :---: |
+| ![Player skill callout banner before fix](docs/images/player-attack-before.png) | ![Player skill callout banner after fix](docs/images/player-attack-after.png) |
+
 > *Note: Screenshots include translated strings via `XUnity.AutoTranslator` alongside the built-in English localisation test; this plugin handles UI scaling and alignment only and works with either setup.*
 
 ## Features
@@ -24,6 +29,7 @@ Captured with default `v1.2.0` settings (`ScaleFactor = 0.61`, `EnableBoundedBes
 - **Bounded BestFit**: Enables Unity `BestFit` capped strictly at the scaled font size so cramped boxes can shrink further without enlarging other labels.
 - **Inline Icon Scaling (`TextPic`)**: Proportionally scales `TextPic` coin and ingot dimensions (`imageSize` and `imageOffset`) alongside `fontSize`.
 - **Indent & Vertical Centring Compensation**: Expands leading full-width space indents (`\u3000`) during mesh generation so scaled text continues to clear sibling bullet/star icons, and applies a resolution-independent downward shift on top-aligned indented rows to keep Line 1 centred on its icon.
+- **Player Skill Callout Banner Fix**: Routes the player character's combat skill callout through the single-box companion banner (`AIDZTextEffectUI`) so English skill names translate as a full phrase instead of splitting and overlapping per character (e.g. `"Yue Tooth Slash"` -> `"Crescent Slash"`).
 - **Live Config Reload (`F8`)**: Reloads configuration from disk and reapplies scaling to all active UI text without restarting the game.
 
 ## Requirements
@@ -32,7 +38,7 @@ Captured with default `v1.2.0` settings (`ScaleFactor = 0.61`, `EnableBoundedBes
 
 ## Installation
 
-1. Download the latest release archive (`JianghuChroniclesUiFontScaler-v1.2.0.zip`).
+1. Download the latest release archive (`JianghuChroniclesUiFontScaler-v1.3.0.zip`).
 2. Extract the contents directly into your *Jianghu Chronicles* game root folder so that `JianghuChroniclesUiFontScaler.dll` is placed in `BepInEx\plugins\`.
 3. *(Optional)* If you also use `XUnity.AutoTranslator`, set `EnableUIResizing=False` in `AutoTranslatorConfig.ini` to avoid double-scaling UI text.
 
@@ -50,6 +56,7 @@ On first launch, a configuration file is generated at:
 | `ScaleTextPicIcons` | `true` | Scale fixed `TextPic` inline icon dimensions (`imageSize`/`imageOffset`) proportionally. |
 | `CompensateTabIndent` | `true` | Expand leading full-width space indents (`\u3000`) during mesh generation to clear sibling icons. |
 | `TabIndentVerticalShift` | `0.95` | Downward shift as a fraction of font-size reduction (`0.0` = off) for top-aligned indented rows. |
+| `FixSplitSkillBanner` | `true` | Route the player's combat skill callout through `AIDZTextEffectUI` so skill names translate as a full phrase instead of per-character. |
 | `ReloadHotkey` | `F8` | Hotkey to reload config from disk and re-apply scaling to all active UI text. |
 
 ### Live Reload
