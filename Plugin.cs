@@ -18,7 +18,7 @@ namespace JianghuChroniclesUiFontScaler
     {
         public const string PluginGuid = "com.r33cy.jianghuchronicles.uifontscaler";
         public const string PluginName = "Jianghu Chronicles UI Font Scaler";
-        public const string PluginVersion = "1.3.0";
+        public const string PluginVersion = "1.4.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -29,6 +29,7 @@ namespace JianghuChroniclesUiFontScaler
         internal static ConfigEntry<bool> CompensateTabIndent;
         internal static ConfigEntry<float> TabIndentVerticalShift;
         internal static ConfigEntry<bool> FixSplitSkillBanner;
+        internal static ConfigEntry<bool> InstantDialogueText;
         internal static ConfigEntry<KeyboardShortcut> ReloadHotkey;
 
         private static readonly ConditionalWeakTable<Text, FontState> States = new();
@@ -89,6 +90,12 @@ namespace JianghuChroniclesUiFontScaler
                 true,
                 "Route the player character's combat skill callout through the single-box companion banner (AIDZTextEffectUI) so English skill names translate as a full phrase instead of splitting and overlapping per character.");
 
+            InstantDialogueText = Config.Bind(
+                "General",
+                "InstantDialogueText",
+                true,
+                "Display NPC interaction dialogue lines all at once instead of revealing them character by character, so XUnity.AutoTranslator translates immediately without holding Submit.");
+
             ReloadHotkey = Config.Bind(
                 "General",
                 "ReloadHotkey",
@@ -98,6 +105,7 @@ namespace JianghuChroniclesUiFontScaler
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(TextPatches));
             PatchSkillCalloutBanner();
+            InstantDialoguePatches.Apply(_harmony);
 
             if (_runner == null)
             {
@@ -158,6 +166,11 @@ namespace JianghuChroniclesUiFontScaler
                 : "DZTextEffectUI";
         }
 
+        internal static bool ShouldUseInstantDialogueText()
+        {
+            return Enabled != null && Enabled.Value && InstantDialogueText != null && InstantDialogueText.Value;
+        }
+
         private static IEnumerable<CodeInstruction> TranspileShowDZTextEffect(IEnumerable<CodeInstruction> instructions)
         {
             bool replaced = false;
@@ -184,7 +197,7 @@ namespace JianghuChroniclesUiFontScaler
         {
             _config?.Reload();
             int count = ReapplyAllActiveTexts();
-            Log?.LogInfo($"Reloaded config (Enabled={Enabled.Value}, Scale={ScaleFactor.Value:F2}, BestFit={EnableBoundedBestFit.Value}); updated {count} Text components.");
+            Log?.LogInfo($"Reloaded config (Enabled={Enabled.Value}, Scale={ScaleFactor.Value:F2}, BestFit={EnableBoundedBestFit.Value}, InstantDialogue={InstantDialogueText.Value}); updated {count} Text components.");
         }
 
         internal static void ApplyScaling(Text t)

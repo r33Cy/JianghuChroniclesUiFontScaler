@@ -30,6 +30,7 @@ Captured with default `v1.2.0` settings (`ScaleFactor = 0.61`, `EnableBoundedBes
 - **Inline Icon Scaling (`TextPic`)**: Proportionally scales `TextPic` coin and ingot dimensions (`imageSize` and `imageOffset`) alongside `fontSize`.
 - **Indent & Vertical Centring Compensation**: Expands leading full-width space indents (`\u3000`) during mesh generation so scaled text continues to clear sibling bullet/star icons, and applies a resolution-independent downward shift on top-aligned indented rows to keep Line 1 centred on its icon.
 - **Player Skill Callout Banner Fix**: Routes the player character's combat skill callout through the single-box companion banner (`AIDZTextEffectUI`) so English skill names translate as a full phrase instead of splitting and overlapping per character (e.g. `"Yue Tooth Slash"` -> `"Crescent Slash"`).
+- **Instant Dialogue Text (`InstantDialogueText`)**: Displays NPC interaction dialogue lines all at once instead of revealing them character by character, so `XUnity.AutoTranslator` translates immediately and holding Submit is no longer needed to speed up text reveal.
 - **Live Config Reload (`F8`)**: Reloads configuration from disk and reapplies scaling to all active UI text without restarting the game.
 
 ## Requirements
@@ -38,7 +39,7 @@ Captured with default `v1.2.0` settings (`ScaleFactor = 0.61`, `EnableBoundedBes
 
 ## Installation
 
-1. Download the latest release archive (`JianghuChroniclesUiFontScaler-v1.3.0.zip`).
+1. Download the latest release archive (`JianghuChroniclesUiFontScaler-v1.4.0.zip`).
 2. Extract the contents directly into your *Jianghu Chronicles* game root folder so that `JianghuChroniclesUiFontScaler.dll` is placed in `BepInEx\plugins\`.
 3. *(Optional)* If you also use `XUnity.AutoTranslator`, set `EnableUIResizing=False` in `AutoTranslatorConfig.ini` to avoid double-scaling UI text.
 
@@ -57,6 +58,7 @@ On first launch, a configuration file is generated at:
 | `CompensateTabIndent` | `true` | Expand leading full-width space indents (`\u3000`) during mesh generation to clear sibling icons. |
 | `TabIndentVerticalShift` | `0.95` | Downward shift as a fraction of font-size reduction (`0.0` = off) for top-aligned indented rows. |
 | `FixSplitSkillBanner` | `true` | Route the player's combat skill callout through `AIDZTextEffectUI` so skill names translate as a full phrase instead of per-character. |
+| `InstantDialogueText` | `true` | Display NPC interaction dialogue lines all at once instead of character by character so `XUnity.AutoTranslator` translates immediately. |
 | `ReloadHotkey` | `F8` | Hotkey to reload config from disk and re-apply scaling to all active UI text. |
 
 ### Live Reload
