@@ -18,7 +18,7 @@ namespace JianghuChroniclesUiFontScaler
     {
         public const string PluginGuid = "com.r33cy.jianghuchronicles.uifontscaler";
         public const string PluginName = "Jianghu Chronicles UI Font Scaler";
-        public const string PluginVersion = "1.4.0";
+        public const string PluginVersion = "1.5.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -30,6 +30,8 @@ namespace JianghuChroniclesUiFontScaler
         internal static ConfigEntry<float> TabIndentVerticalShift;
         internal static ConfigEntry<bool> FixSplitSkillBanner;
         internal static ConfigEntry<bool> InstantDialogueText;
+        internal static ConfigEntry<bool> FixVanillaEnglishLayout;
+        internal static ConfigEntry<bool> FixUltrawideConstructionCamera;
         internal static ConfigEntry<KeyboardShortcut> ReloadHotkey;
 
         private static readonly ConditionalWeakTable<Text, FontState> States = new();
@@ -96,6 +98,18 @@ namespace JianghuChroniclesUiFontScaler
                 true,
                 "Display NPC interaction dialogue lines all at once instead of revealing them character by character, so XUnity.AutoTranslator translates immediately without holding Submit.");
 
+            FixVanillaEnglishLayout = Config.Bind(
+                "General",
+                "FixVanillaEnglishLayout",
+                true,
+                "Keep original prefab field positions on Disciple Cards (StudentDetailCellItemUI) and Disciple Details (StudentBaseInfoUI) instead of the game's overlapping English layout overrides.");
+
+            FixUltrawideConstructionCamera = Config.Bind(
+                "General",
+                "FixUltrawideConstructionCamera",
+                true,
+                "Prevent construction mode from shrinking vertical camera FOV below 10 degrees on ultrawide (>16:9) monitors so the entire sect remains visible top-to-bottom.");
+
             ReloadHotkey = Config.Bind(
                 "General",
                 "ReloadHotkey",
@@ -106,6 +120,8 @@ namespace JianghuChroniclesUiFontScaler
             _harmony.PatchAll(typeof(TextPatches));
             PatchSkillCalloutBanner();
             InstantDialoguePatches.Apply(_harmony);
+            VanillaLayoutPatches.Apply(_harmony);
+            ConstructionCameraPatches.Apply(_harmony);
 
             if (_runner == null)
             {
@@ -129,6 +145,51 @@ namespace JianghuChroniclesUiFontScaler
 
         private static readonly MethodInfo ResolvePlayerSkillBannerPrefabMethod =
             AccessTools.Method(typeof(Plugin), nameof(ResolvePlayerSkillBannerPrefab));
+
+        private static readonly Type SGameTextType = AccessTools.TypeByName("SGame.SGameText");
+
+        private static readonly MethodInfo SGameTextBaseFontSizeGetter =
+            SGameTextType != null ? AccessTools.PropertyGetter(SGameTextType, "baseFontSize") : null;
+
+        private static readonly MethodInfo SGameTextRefreshDisplayMethod =
+            SGameTextType != null ? AccessTools.Method(SGameTextType, "RefreshDisplay", Type.EmptyTypes) : null;
+
+        private static int? TryGetSGameBaseFontSize(Text t)
+        {
+            if (t != null && SGameTextType != null && SGameTextBaseFontSizeGetter != null && SGameTextType.IsInstanceOfType(t))
+            {
+                try
+                {
+                    int baseSize = (int)SGameTextBaseFontSizeGetter.Invoke(t, null);
+                    if (baseSize > 0)
+                        return baseSize;
+                }
+                catch (Exception ex)
+                {
+                    Log?.LogDebug($"Failed to read SGameText.baseFontSize on {t.name}: {ex.Message}");
+                }
+            }
+
+            return null;
+        }
+
+        private static bool TryRefreshSGameTextDisplay(Text t)
+        {
+            if (t != null && SGameTextType != null && SGameTextRefreshDisplayMethod != null && SGameTextType.IsInstanceOfType(t))
+            {
+                try
+                {
+                    SGameTextRefreshDisplayMethod.Invoke(t, null);
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Log?.LogDebug($"Failed to invoke SGameText.RefreshDisplay on {t.name}: {ex.Message}");
+                }
+            }
+
+            return false;
+        }
 
         private void PatchSkillCalloutBanner()
         {
@@ -171,6 +232,16 @@ namespace JianghuChroniclesUiFontScaler
             return Enabled != null && Enabled.Value && InstantDialogueText != null && InstantDialogueText.Value;
         }
 
+        internal static bool ShouldFixVanillaEnglishLayout()
+        {
+            return Enabled != null && Enabled.Value && FixVanillaEnglishLayout != null && FixVanillaEnglishLayout.Value;
+        }
+
+        internal static bool ShouldFixUltrawideConstructionCamera()
+        {
+            return Enabled != null && Enabled.Value && FixUltrawideConstructionCamera != null && FixUltrawideConstructionCamera.Value;
+        }
+
         private static IEnumerable<CodeInstruction> TranspileShowDZTextEffect(IEnumerable<CodeInstruction> instructions)
         {
             bool replaced = false;
@@ -196,76 +267,149 @@ namespace JianghuChroniclesUiFontScaler
         internal static void ReloadAndReapply()
         {
             _config?.Reload();
+            VanillaLayoutPatches.ReapplyAll();
+            ConstructionCameraPatches.Reapply();
             int count = ReapplyAllActiveTexts();
-            Log?.LogInfo($"Reloaded config (Enabled={Enabled.Value}, Scale={ScaleFactor.Value:F2}, BestFit={EnableBoundedBestFit.Value}, InstantDialogue={InstantDialogueText.Value}); updated {count} Text components.");
+            Log?.LogInfo($"Reloaded config (Enabled={Enabled.Value}, Scale={ScaleFactor.Value:F2}, BestFit={EnableBoundedBestFit.Value}, InstantDialogue={InstantDialogueText.Value}, FixVanillaLayout={FixVanillaEnglishLayout.Value}, FixUltrawideCam={FixUltrawideConstructionCamera.Value}); updated {count} Text components.");
         }
 
-        internal static void ApplyScaling(Text t)
+        internal static void SetMinFontSizeOverride(Text t, int minSize)
         {
             if (t == null)
                 return;
 
             var state = States.GetValue(t, static txt => new FontState(txt));
+            state.MinFontSizeOverride = minSize;
+        }
 
-            // If game code (e.g. TalkTextDialogUI or StudentHeadInfoUI) explicitly updated fontSize,
-            // capture the new unscaled baseline instead of double-scaling or fighting it.
-            if (t.fontSize != state.LastAppliedFontSize)
+        internal static void SetForceScale(Text t, bool force)
+        {
+            if (t == null)
+                return;
+
+            var state = States.GetValue(t, static txt => new FontState(txt));
+            state.ForceScale = force;
+        }
+
+        internal static void ApplyScaling(Text t, bool forceVerticesDirty = false)
+        {
+            if (t == null)
+                return;
+
+            var state = States.GetValue(t, static txt => new FontState(txt));
+            if (state.IsApplying)
+                return;
+
+            state.IsApplying = true;
+            try
             {
-                state.OriginalFontSize = t.fontSize;
-            }
-
-            if (Enabled.Value && HasVisibleLatinLetter(t.text))
-            {
-                int scaled = Mathf.Max(MinFontSize.Value, Mathf.RoundToInt(state.OriginalFontSize * ScaleFactor.Value));
-                t.fontSize = scaled;
-
-                if (EnableBoundedBestFit.Value || state.OriginalBestFit)
+                // If game code (e.g. TalkTextDialogUI or StudentHeadInfoUI) explicitly updated fontSize,
+                // capture the new unscaled baseline instead of double-scaling or fighting it.
+                if (t.fontSize != state.LastAppliedFontSize)
                 {
-                    t.resizeTextForBestFit = true;
-                    t.resizeTextMinSize = Mathf.Min(MinFontSize.Value, scaled);
-                    t.resizeTextMaxSize = scaled;
-                }
-                else
-                {
-                    t.resizeTextForBestFit = state.OriginalBestFit;
-                    t.resizeTextMinSize = state.OriginalMinSize;
-                    t.resizeTextMaxSize = state.OriginalMaxSize;
+                    state.OriginalFontSize = TryGetSGameBaseFontSize(t) ?? t.fontSize;
                 }
 
-                state.LastAppliedFontSize = t.fontSize;
+                bool dirtied = false;
 
-                if (state.IsTextPic && t is TextPic tp)
+                if (Enabled.Value && (HasVisibleLatinLetter(t.text) || state.ForceScale))
                 {
-                    if (ScaleTextPicIcons.Value && state.OriginalFontSize > 0)
+                    int scaled = Mathf.Max(MinFontSize.Value, Mathf.RoundToInt(state.OriginalFontSize * ScaleFactor.Value));
+                    if (t.fontSize != scaled)
+                        t.fontSize = scaled;
+
+                    if (EnableBoundedBestFit.Value || state.OriginalBestFit)
                     {
-                        float ratio = (float)scaled / state.OriginalFontSize;
-                        if (state.OriginalImageSize != Vector2.zero)
-                            tp.imageSize = state.OriginalImageSize * ratio;
-                        tp.imageOffset = state.OriginalImageOffset * ratio;
+                        if (!t.resizeTextForBestFit)
+                            t.resizeTextForBestFit = true;
+
+                        int effectiveMin = state.MinFontSizeOverride > 0
+                            ? Mathf.Min(MinFontSize.Value, state.MinFontSizeOverride)
+                            : MinFontSize.Value;
+                        int targetMin = Mathf.Min(effectiveMin, scaled);
+                        if (t.resizeTextMinSize != targetMin)
+                            t.resizeTextMinSize = targetMin;
+
+                        if (t.resizeTextMaxSize != scaled)
+                            t.resizeTextMaxSize = scaled;
                     }
                     else
                     {
-                        tp.imageSize = state.OriginalImageSize;
-                        tp.imageOffset = state.OriginalImageOffset;
+                        if (t.resizeTextForBestFit != state.OriginalBestFit)
+                            t.resizeTextForBestFit = state.OriginalBestFit;
+                        if (t.resizeTextMinSize != state.OriginalMinSize)
+                            t.resizeTextMinSize = state.OriginalMinSize;
+                        if (t.resizeTextMaxSize != state.OriginalMaxSize)
+                            t.resizeTextMaxSize = state.OriginalMaxSize;
                     }
 
-                    tp.SetVerticesDirty();
+                    state.LastAppliedFontSize = t.fontSize;
+                    state.HasAppliedPluginScaling = true;
+
+                    if (state.IsTextPic && t is TextPic tp)
+                    {
+                        Vector2 targetSize = state.OriginalImageSize;
+                        Vector2 targetOffset = state.OriginalImageOffset;
+
+                        if (ScaleTextPicIcons.Value && state.OriginalFontSize > 0)
+                        {
+                            float ratio = (float)scaled / state.OriginalFontSize;
+                            if (state.OriginalImageSize != Vector2.zero)
+                                targetSize = state.OriginalImageSize * ratio;
+                            targetOffset = state.OriginalImageOffset * ratio;
+                        }
+
+                        if (tp.imageSize != targetSize || tp.imageOffset != targetOffset)
+                        {
+                            tp.imageSize = targetSize;
+                            tp.imageOffset = targetOffset;
+                            tp.SetVerticesDirty();
+                            dirtied = true;
+                        }
+                    }
+                }
+                else if (state.HasAppliedPluginScaling)
+                {
+                    if (t.resizeTextForBestFit != state.OriginalBestFit)
+                        t.resizeTextForBestFit = state.OriginalBestFit;
+                    if (t.resizeTextMinSize != state.OriginalMinSize)
+                        t.resizeTextMinSize = state.OriginalMinSize;
+                    if (t.resizeTextMaxSize != state.OriginalMaxSize)
+                        t.resizeTextMaxSize = state.OriginalMaxSize;
+
+                    if (!TryRefreshSGameTextDisplay(t))
+                    {
+                        if (t.fontSize != state.OriginalFontSize)
+                            t.fontSize = state.OriginalFontSize;
+                    }
+
+                    state.LastAppliedFontSize = t.fontSize;
+                    state.HasAppliedPluginScaling = false;
+
+                    if (state.IsTextPic && t is TextPic tp)
+                    {
+                        if (tp.imageSize != state.OriginalImageSize || tp.imageOffset != state.OriginalImageOffset)
+                        {
+                            tp.imageSize = state.OriginalImageSize;
+                            tp.imageOffset = state.OriginalImageOffset;
+                            tp.SetVerticesDirty();
+                            dirtied = true;
+                        }
+                    }
+                }
+                else
+                {
+                    state.LastAppliedFontSize = t.fontSize;
+                }
+
+                if (forceVerticesDirty && !dirtied)
+                {
+                    t.SetVerticesDirty();
                 }
             }
-            else
+            finally
             {
-                t.fontSize = state.OriginalFontSize;
-                t.resizeTextForBestFit = state.OriginalBestFit;
-                t.resizeTextMinSize = state.OriginalMinSize;
-                t.resizeTextMaxSize = state.OriginalMaxSize;
-                state.LastAppliedFontSize = t.fontSize;
-
-                if (state.IsTextPic && t is TextPic tp)
-                {
-                    tp.imageSize = state.OriginalImageSize;
-                    tp.imageOffset = state.OriginalImageOffset;
-                    tp.SetVerticesDirty();
-                }
+                state.IsApplying = false;
             }
         }
 
@@ -358,8 +502,7 @@ namespace JianghuChroniclesUiFontScaler
                 if (t == null || !t.gameObject.scene.IsValid())
                     continue;
 
-                ApplyScaling(t);
-                t.SetVerticesDirty();
+                ApplyScaling(t, forceVerticesDirty: true);
                 updated++;
 
                 if (HasVisibleLatinLetter(t.text))
@@ -417,6 +560,10 @@ namespace JianghuChroniclesUiFontScaler
         {
             public int OriginalFontSize;
             public int LastAppliedFontSize;
+            public bool IsApplying;
+            public bool HasAppliedPluginScaling;
+            public int MinFontSizeOverride;
+            public bool ForceScale;
             public readonly bool OriginalBestFit;
             public readonly int OriginalMinSize;
             public readonly int OriginalMaxSize;
@@ -429,7 +576,7 @@ namespace JianghuChroniclesUiFontScaler
 
             public FontState(Text t)
             {
-                OriginalFontSize = t.fontSize;
+                OriginalFontSize = TryGetSGameBaseFontSize(t) ?? t.fontSize;
                 LastAppliedFontSize = t.fontSize;
                 OriginalBestFit = t.resizeTextForBestFit;
                 OriginalMinSize = t.resizeTextMinSize;

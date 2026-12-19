@@ -21,6 +21,21 @@ Captured with default `v1.2.0` settings (`ScaleFactor = 0.61`, `EnableBoundedBes
 | :---: | :---: |
 | ![Player skill callout banner before fix](docs/images/player-attack-before.png) | ![Player skill callout banner after fix](docs/images/player-attack-after.png) |
 
+### Disciple Cards (`FixVanillaEnglishLayout`)
+| Before (Vanilla English Layout) | After (`v1.5.0`) |
+| :---: | :---: |
+| ![Disciple cards before layout fix](docs/images/disciples-patch-off.png) | ![Disciple cards after layout fix](docs/images/disciples-patch-on.png) |
+
+### Disciple Details (`FixVanillaEnglishLayout`)
+| Before (Vanilla English Layout) | After (`v1.5.0`) |
+| :---: | :---: |
+| ![Disciple details before layout fix](docs/images/disciple-patch-off.png) | ![Disciple details after layout fix](docs/images/disciple-patch-on.png) |
+
+### Ultrawide Construction Camera (`FixUltrawideConstructionCamera`)
+| Before (Vanilla 21:9) | After (`v1.5.0`) |
+| :---: | :---: |
+| ![Construction view before ultrawide FOV fix](docs/images/construction-view.png) | ![Construction view after ultrawide FOV fix](docs/images/construction-view-patched.png) |
+
 > *Note: Screenshots include translated strings via `XUnity.AutoTranslator` alongside the built-in English localisation test; this plugin handles UI scaling and alignment only and works with either setup.*
 
 ## Features
@@ -31,6 +46,8 @@ Captured with default `v1.2.0` settings (`ScaleFactor = 0.61`, `EnableBoundedBes
 - **Indent & Vertical Centring Compensation**: Expands leading full-width space indents (`\u3000`) during mesh generation so scaled text continues to clear sibling bullet/star icons, and applies a resolution-independent downward shift on top-aligned indented rows to keep Line 1 centred on its icon.
 - **Player Skill Callout Banner Fix**: Routes the player character's combat skill callout through the single-box companion banner (`AIDZTextEffectUI`) so English skill names translate as a full phrase instead of splitting and overlapping per character (e.g. `"Yue Tooth Slash"` -> `"Crescent Slash"`).
 - **Instant Dialogue Text (`InstantDialogueText`)**: Displays NPC interaction dialogue lines all at once instead of revealing them character by character, so `XUnity.AutoTranslator` translates immediately and holding Submit is no longer needed to speed up text reveal.
+- **Vanilla English Layout Fix (`FixVanillaEnglishLayout`)**: Suppresses the game's overlapping English `RectTransform` overrides on Disciple Cards (`StudentDetailCellItemUI`) and Disciple Details (`StudentBaseInfoUI`), preserving left edges and aligning values neatly beside their labels.
+- **Ultrawide Construction Camera Fix (`FixUltrawideConstructionCamera`)**: Prevents construction mode from shrinking vertical camera FOV below `10°` on ultrawide (`> 16:9`) monitors so the entire sect remains visible top-to-bottom.
 - **Live Config Reload (`F8`)**: Reloads configuration from disk and reapplies scaling to all active UI text without restarting the game.
 
 ## Requirements
@@ -39,7 +56,7 @@ Captured with default `v1.2.0` settings (`ScaleFactor = 0.61`, `EnableBoundedBes
 
 ## Installation
 
-1. Download the latest release archive (`JianghuChroniclesUiFontScaler-v1.4.0.zip`).
+1. Download the latest release archive (`JianghuChroniclesUiFontScaler-v1.5.0.zip`).
 2. Extract the contents directly into your *Jianghu Chronicles* game root folder so that `JianghuChroniclesUiFontScaler.dll` is placed in `BepInEx\plugins\`.
 3. *(Optional)* If you also use `XUnity.AutoTranslator`, set `EnableUIResizing=False` in `AutoTranslatorConfig.ini` to avoid double-scaling UI text.
 
@@ -59,6 +76,8 @@ On first launch, a configuration file is generated at:
 | `TabIndentVerticalShift` | `0.95` | Downward shift as a fraction of font-size reduction (`0.0` = off) for top-aligned indented rows. |
 | `FixSplitSkillBanner` | `true` | Route the player's combat skill callout through `AIDZTextEffectUI` so skill names translate as a full phrase instead of per-character. |
 | `InstantDialogueText` | `true` | Display NPC interaction dialogue lines all at once instead of character by character so `XUnity.AutoTranslator` translates immediately. |
+| `FixVanillaEnglishLayout` | `true` | Keep original prefab field positions on Disciple Cards and Disciple Details instead of the game's overlapping English layout overrides. |
+| `FixUltrawideConstructionCamera` | `true` | Prevent construction mode from shrinking vertical camera FOV below `10°` on ultrawide (`> 16:9`) monitors. |
 | `ReloadHotkey` | `F8` | Hotkey to reload config from disk and re-apply scaling to all active UI text. |
 
 ### Live Reload
