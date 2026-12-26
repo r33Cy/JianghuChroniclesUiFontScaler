@@ -56,7 +56,7 @@ Captured with default `v1.2.0` settings (`ScaleFactor = 0.61`, `EnableBoundedBes
 
 ## Installation
 
-1. Download the latest release archive (`JianghuChroniclesUiFontScaler-v1.5.0.zip`).
+1. Download the latest release archive (`JianghuChroniclesUiFontScaler-v1.5.1.zip`).
 2. Extract the contents directly into your *Jianghu Chronicles* game root folder so that `JianghuChroniclesUiFontScaler.dll` is placed in `BepInEx\plugins\`.
 3. *(Optional)* If you also use `XUnity.AutoTranslator`, set `EnableUIResizing=False` in `AutoTranslatorConfig.ini` to avoid double-scaling UI text.
 

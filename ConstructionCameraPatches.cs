@@ -41,7 +41,7 @@ namespace JianghuChroniclesUiFontScaler
                 ? AccessTools.Method(dataManagerType, "IsInFacilityPlacing", Type.EmptyTypes)
                 : null;
 
-            Type gameManagerType = AccessTools.TypeByName("SGame.GameManager");
+            Type gameManagerType = AccessTools.TypeByName("SGame.SGameCore.GameManager");
             if (gameManagerType != null)
             {
                 _gameManagerInstanceProp = AccessTools.Property(gameManagerType, "Instance");

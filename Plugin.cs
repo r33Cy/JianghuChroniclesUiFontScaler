@@ -18,7 +18,7 @@ namespace JianghuChroniclesUiFontScaler
     {
         public const string PluginGuid = "com.r33cy.jianghuchronicles.uifontscaler";
         public const string PluginName = "Jianghu Chronicles UI Font Scaler";
-        public const string PluginVersion = "1.5.0";
+        public const string PluginVersion = "1.5.1";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
